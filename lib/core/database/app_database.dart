@@ -18,12 +18,13 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (migrator) async {
       await migrator.createAll();
+      await _createPerformanceIndexes();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -46,6 +47,9 @@ class AppDatabase extends _$AppDatabase {
           transactions.reminderNotificationId,
         );
         await migrator.addColumn(transactions, transactions.reminderSentAt);
+      }
+      if (from < 3) {
+        await _createPerformanceIndexes();
       }
     },
     beforeOpen: (details) async {
@@ -439,6 +443,21 @@ class AppDatabase extends _$AppDatabase {
             ),
           ]))
         .get();
+  }
+
+  Future<void> _createPerformanceIndexes() async {
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS idx_transactions_status_captured
+      ON transactions (classification_status, captured_at DESC)
+    ''');
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS idx_transactions_category_status
+      ON transactions (category_id, classification_status)
+    ''');
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS idx_transactions_source_status
+      ON transactions (source_package_name, classification_status)
+    ''');
   }
 }
 

@@ -5,6 +5,8 @@ import 'package:expense_tracker/app/theme/app_theme_preference.dart';
 import 'package:expense_tracker/core/database/app_database.dart';
 import 'package:expense_tracker/core/database/seed/database_seeder.dart';
 import 'package:expense_tracker/features/categories/data/category_repository.dart';
+import 'package:expense_tracker/features/dashboard/data/dashboard_repository.dart';
+import 'package:expense_tracker/features/dashboard/domain/dashboard_summary.dart';
 import 'package:expense_tracker/features/draft_reminders/data/draft_reminder_repository.dart';
 import 'package:expense_tracker/features/draft_reminders/data/platform_draft_reminder_client.dart';
 import 'package:expense_tracker/features/draft_reminders/data/platform_draft_reminder_repository.dart';
@@ -17,8 +19,11 @@ import 'package:expense_tracker/features/notification_parser/data/notification_p
 import 'package:expense_tracker/features/notification_parser/domain/parsed_notification_result.dart';
 import 'package:expense_tracker/features/settings/data/app_preferences_repository.dart';
 import 'package:expense_tracker/features/source_apps/data/source_app_repository.dart';
+import 'package:expense_tracker/features/transactions/application/transaction_history_controller.dart';
 import 'package:expense_tracker/features/transactions/data/transaction_ingestion_repository.dart';
+import 'package:expense_tracker/features/transactions/data/transaction_history_repository.dart';
 import 'package:expense_tracker/features/transactions/data/transaction_repository.dart';
+import 'package:expense_tracker/features/transactions/domain/transaction_history_item.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -46,9 +51,18 @@ final sourceAppRepositoryProvider = Provider<SourceAppRepository>((ref) {
   return SourceAppRepository(ref.watch(appDatabaseProvider));
 });
 
+final dashboardRepositoryProvider = Provider<DashboardRepository>((ref) {
+  return DashboardRepository(ref.watch(appDatabaseProvider));
+});
+
 final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
   return TransactionRepository(ref.watch(appDatabaseProvider));
 });
+
+final transactionHistoryRepositoryProvider =
+    Provider<TransactionHistoryRepository>((ref) {
+      return TransactionHistoryRepository(ref.watch(appDatabaseProvider));
+    });
 
 final draftReminderRepositoryProvider = Provider<DraftReminderRepository>((
   ref,
@@ -119,6 +133,24 @@ final activeCategoriesProvider = StreamProvider<List<Category>>((ref) {
   return ref.watch(categoryRepositoryProvider).watchActiveCategories();
 });
 
+final sourceAppsProvider = StreamProvider<List<SourceApp>>((ref) {
+  return ref.watch(sourceAppRepositoryProvider).watchSourceApps();
+});
+
+final dashboardTotalsProvider = StreamProvider<DashboardTotals>((ref) {
+  return ref.watch(dashboardRepositoryProvider).watchDashboardTotals();
+});
+
+final recentSpendingProvider = StreamProvider<List<RecentSpendingItem>>((ref) {
+  return ref.watch(dashboardRepositoryProvider).watchRecentSpending();
+});
+
+final topCategorySummariesProvider = StreamProvider<List<TopCategorySummary>>((
+  ref,
+) {
+  return ref.watch(dashboardRepositoryProvider).watchTopCategories();
+});
+
 final allTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
   return ref.watch(transactionRepositoryProvider).watchActiveTransactions();
 });
@@ -141,6 +173,14 @@ final transactionByIdProvider = FutureProvider.family<Transaction?, int>((
 ) {
   return ref.watch(transactionRepositoryProvider).fetchById(transactionId);
 });
+
+final filteredHistoryTransactionsProvider =
+    StreamProvider.autoDispose<List<TransactionHistoryItem>>((ref) {
+      final filter = ref.watch(transactionHistoryControllerProvider);
+      return ref
+          .watch(transactionHistoryRepositoryProvider)
+          .watchTransactions(filter);
+    });
 
 final notificationBridgeHealthProvider =
     FutureProvider<NotificationBridgeHealth>((ref) {
