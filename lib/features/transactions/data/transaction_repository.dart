@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:expense_tracker/core/database/app_database.dart';
 import 'package:expense_tracker/features/notification_parser/domain/parsed_notification_result.dart';
+import 'package:expense_tracker/features/transactions/domain/transaction_classification_input.dart';
 import 'package:expense_tracker/features/transactions/domain/transaction_lifecycle.dart';
 import 'package:drift/drift.dart';
 
@@ -12,6 +13,10 @@ class TransactionRepository {
 
   Stream<List<Transaction>> watchActiveTransactions() {
     return _database.watchActiveTransactions();
+  }
+
+  Stream<List<Transaction>> watchReviewedTransactions() {
+    return _database.watchReviewedTransactions();
   }
 
   Stream<List<Transaction>> watchUnclassifiedTransactions() {
@@ -59,7 +64,9 @@ class TransactionRepository {
         sourceChannelId: Value(result.sourceChannelId),
         sourceIsOngoing: Value(result.isOngoing),
         notificationFingerprint: Value(
-          result.duplicateFingerprint.isEmpty ? null : result.duplicateFingerprint,
+          result.duplicateFingerprint.isEmpty
+              ? null
+              : result.duplicateFingerprint,
         ),
         rawTitle: Value(result.rawTitle),
         rawBody: Value(result.rawText),
@@ -107,6 +114,60 @@ class TransactionRepository {
     return _database.markTransactionReminderOpened(transactionId);
   }
 
+  Future<Transaction?> classifyTransaction({
+    required int transactionId,
+    required TransactionClassificationInput input,
+  }) async {
+    final existing = await fetchById(transactionId);
+    if (existing == null) {
+      return null;
+    }
+
+    final normalizedMerchant = normalizeOptionalTransactionText(
+      input.merchantName,
+    );
+    final normalizedNote = normalizeOptionalTransactionText(input.userNote);
+
+    await _database.updateTransactionClassification(
+      transactionId: transactionId,
+      categoryId: input.categoryId,
+      amountMinor: input.amountMinor,
+      merchantDisplayName: normalizedMerchant,
+      userNote: normalizedNote,
+      hasUserEdits:
+          existing.hasUserEdits ||
+          _didUserEditTransactionFields(
+            transaction: existing,
+            amountMinor: input.amountMinor,
+            merchantName: normalizedMerchant,
+            userNote: normalizedNote,
+          ),
+    );
+
+    return fetchById(transactionId);
+  }
+
+  Future<Transaction?> ignoreTransaction({
+    required int transactionId,
+    String? userNote,
+  }) async {
+    final existing = await fetchById(transactionId);
+    if (existing == null) {
+      return null;
+    }
+
+    final normalizedNote = normalizeOptionalTransactionText(userNote);
+    await _database.ignoreTransaction(
+      transactionId: transactionId,
+      userNote: normalizedNote,
+      hasUserEdits:
+          existing.hasUserEdits ||
+          _normalizeStoredText(existing.userNote) != normalizedNote,
+    );
+
+    return fetchById(transactionId);
+  }
+
   TransactionParseStatus _parseStatusFor(ParsedNotificationResult result) {
     switch (result.outcome) {
       case ParserOutcome.expenseCandidate:
@@ -119,5 +180,20 @@ class TransactionRepository {
       case ParserOutcome.ignoredNonTransaction:
         return TransactionParseStatus.ignored;
     }
+  }
+
+  bool _didUserEditTransactionFields({
+    required Transaction transaction,
+    required int amountMinor,
+    required String? merchantName,
+    required String? userNote,
+  }) {
+    return transaction.amountMinor != amountMinor ||
+        _normalizeStoredText(transaction.merchantDisplayName) != merchantName ||
+        _normalizeStoredText(transaction.userNote) != userNote;
+  }
+
+  String? _normalizeStoredText(String? value) {
+    return normalizeOptionalTransactionText(value);
   }
 }

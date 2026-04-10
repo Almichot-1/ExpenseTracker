@@ -50,7 +50,9 @@ final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
   return TransactionRepository(ref.watch(appDatabaseProvider));
 });
 
-final draftReminderRepositoryProvider = Provider<DraftReminderRepository>((ref) {
+final draftReminderRepositoryProvider = Provider<DraftReminderRepository>((
+  ref,
+) {
   final repository = PlatformDraftReminderRepository(
     client: PlatformDraftReminderClient(),
   );
@@ -119,6 +121,10 @@ final activeCategoriesProvider = StreamProvider<List<Category>>((ref) {
 
 final allTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
   return ref.watch(transactionRepositoryProvider).watchActiveTransactions();
+});
+
+final reviewedTransactionsProvider = StreamProvider<List<Transaction>>((ref) {
+  return ref.watch(transactionRepositoryProvider).watchReviewedTransactions();
 });
 
 final unclassifiedTransactionsProvider = StreamProvider<List<Transaction>>((

@@ -2,6 +2,7 @@ import 'package:expense_tracker/app/providers.dart';
 import 'package:expense_tracker/app/theme/app_spacing.dart';
 import 'package:expense_tracker/core/navigation/app_routes.dart';
 import 'package:expense_tracker/core/utils/formatters.dart';
+import 'package:expense_tracker/features/transactions/domain/transaction_lifecycle.dart';
 import 'package:expense_tracker/shared/widgets/app_card.dart';
 import 'package:expense_tracker/shared/widgets/app_screen.dart';
 import 'package:expense_tracker/shared/widgets/status_badge.dart';
@@ -39,7 +40,7 @@ class UnclassifiedQueueScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  'When monitored notifications are captured and persisted as drafts, they will remain here until you classify them.',
+                  'Draft expenses stay here until you classify or ignore them, so nothing gets lost if you miss a reminder.',
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
               ],
@@ -65,17 +66,37 @@ class UnclassifiedQueueScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          transaction.rawTitle ?? 'Draft notification',
+                          transaction.merchantDisplayName ??
+                              transaction.rawTitle ??
+                              'Draft expense',
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 4),
+                        Text(
+                          transaction.rawBody ??
+                              transaction.normalizedText ??
+                              'Open to review the captured notification details.',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: AppSpacing.sm,
                           runSpacing: AppSpacing.sm,
                           children: [
-                            StatusBadge(label: 'Parse: ${transaction.parseStatus}'),
                             StatusBadge(
-                              label: 'Reminder: ${transaction.reminderStatus}',
+                              label: _queueStatusLabel(
+                                TransactionParseStatus.fromStorage(
+                                  transaction.parseStatus,
+                                ),
+                              ),
+                            ),
+                            StatusBadge(
+                              label:
+                                  transaction.sourceAppLabel ??
+                                  transaction.sourcePackageName ??
+                                  'Captured source',
                             ),
                           ],
                         ),
@@ -102,5 +123,20 @@ class UnclassifiedQueueScreen extends ConsumerWidget {
         ],
       ],
     );
+  }
+}
+
+String _queueStatusLabel(TransactionParseStatus status) {
+  switch (status) {
+    case TransactionParseStatus.parsedExpense:
+      return 'Ready to classify';
+    case TransactionParseStatus.needsReview:
+      return 'Needs review';
+    case TransactionParseStatus.failedParse:
+      return 'Check details';
+    case TransactionParseStatus.ignored:
+      return 'Ignored';
+    case TransactionParseStatus.pending:
+      return 'Draft';
   }
 }

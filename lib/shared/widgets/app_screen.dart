@@ -11,6 +11,7 @@ class AppScreen extends StatelessWidget {
     this.headerTrailing,
     this.showBackButton = false,
     this.floatingActionButton,
+    this.bottomBar,
   });
 
   final String title;
@@ -19,12 +20,14 @@ class AppScreen extends StatelessWidget {
   final Widget? headerTrailing;
   final bool showBackButton;
   final Widget? floatingActionButton;
+  final Widget? bottomBar;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: floatingActionButton,
+      bottomNavigationBar: bottomBar,
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -38,11 +41,11 @@ class AppScreen extends StatelessWidget {
             const _BackdropOrbs(),
             SafeArea(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
+                padding: EdgeInsets.fromLTRB(
                   AppSpacing.pageHorizontal,
                   AppSpacing.xl,
                   AppSpacing.pageHorizontal,
-                  120,
+                  bottomBar != null ? 180 : 120,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

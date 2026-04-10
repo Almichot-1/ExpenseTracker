@@ -291,6 +291,22 @@ class AppDatabase extends _$AppDatabase {
         .watch();
   }
 
+  Stream<List<Transaction>> watchReviewedTransactions() {
+    return (select(transactions)
+          ..where(
+            (tbl) =>
+                tbl.isDeleted.equals(false) &
+                tbl.classificationStatus.isIn(const ['classified', 'ignored']),
+          )
+          ..orderBy([
+            (tbl) => OrderingTerm(
+              expression: tbl.updatedAt,
+              mode: OrderingMode.desc,
+            ),
+          ]))
+        .watch();
+  }
+
   Stream<List<Transaction>> watchUnclassifiedTransactions() {
     return (select(transactions)
           ..where(
@@ -346,6 +362,47 @@ class AppDatabase extends _$AppDatabase {
         reminderStatus: Value(reminderStatus),
         reminderNotificationId: Value(reminderNotificationId),
         reminderSentAt: Value(reminderSentAt),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> updateTransactionClassification({
+    required int transactionId,
+    required int categoryId,
+    required int amountMinor,
+    String? merchantDisplayName,
+    String? userNote,
+    required bool hasUserEdits,
+  }) {
+    return (update(
+      transactions,
+    )..where((tbl) => tbl.id.equals(transactionId))).write(
+      TransactionsCompanion(
+        categoryId: Value(categoryId),
+        amountMinor: Value(amountMinor),
+        merchantDisplayName: Value(merchantDisplayName),
+        userNote: Value(userNote),
+        hasUserEdits: Value(hasUserEdits),
+        classificationStatus: const Value('classified'),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> ignoreTransaction({
+    required int transactionId,
+    String? userNote,
+    required bool hasUserEdits,
+  }) {
+    return (update(
+      transactions,
+    )..where((tbl) => tbl.id.equals(transactionId))).write(
+      TransactionsCompanion(
+        categoryId: const Value(null),
+        userNote: Value(userNote),
+        hasUserEdits: Value(hasUserEdits),
+        classificationStatus: const Value('ignored'),
         updatedAt: Value(DateTime.now()),
       ),
     );
